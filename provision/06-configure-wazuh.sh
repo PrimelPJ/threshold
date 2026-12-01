@@ -28,7 +28,7 @@ if ! grep -q "block-bruteforce-ip" "$OSSEC_CONF"; then
   <!-- Active response: block a brute force source IP on the affected Windows host -->
   <command>
     <name>block-bruteforce-ip</name>
-    <executable>block-ip.ps1</executable>
+    <executable>block-ip.cmd</executable>
     <timeout_allowed>yes</timeout_allowed>
   </command>
 
