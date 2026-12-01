@@ -23,17 +23,22 @@ function Write-Log($msg) {
 # Read the JSON that Wazuh pipes in.
 $raw = [Console]::In.ReadToEnd()
 try {
-    $input = $raw | ConvertFrom-Json
+    $ar = $raw | ConvertFrom-Json
 } catch {
     Write-Log "could not parse stdin: $raw"
     exit 1
 }
 
-$command = $input.command
-$srcip   = $input.parameters.alert.data.srcip
+$command = $ar.command
+$alertData = $ar.parameters.alert.data
+# Windows event channel alerts carry the address in win.eventdata.ipAddress,
+# not srcip, so check both.
+$srcip = $alertData.srcip
+if (-not $srcip) { $srcip = $alertData.win.eventdata.ipAddress }
 $ruleName = "WAZUH-AR Block $srcip"
 
-if (-not $srcip -or $srcip -eq "0.0.0.0") {
+$parsed = $null
+if (-not $srcip -or -not [System.Net.IPAddress]::TryParse($srcip, [ref]$parsed) -or $srcip -eq "0.0.0.0") {
     Write-Log "no usable srcip in alert, nothing to do"
     exit 0
 }
