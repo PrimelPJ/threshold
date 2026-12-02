@@ -5,6 +5,12 @@
   ruleset (which already parses event channel 4625 = failed logon and
   4740 = account locked out).
 
+  Parent rules (stock Wazuh 4.9, 0580-win-security_rules.xml):
+    60122  logon failure (4625)
+    60115  account locked out (4740)
+    60106  logon success (4624, 4769)
+    60103  any other audit success event (4768, 4662)
+
   Rule id ranges 100000+ are reserved for local rules.
 
   Logon failure sub-status codes worth knowing:
@@ -16,10 +22,11 @@
 <group name="local,windows,authentication,bruteforce,">
 
   <!-- Base: a single failed logon on a Windows host (4625).
-       Wazuh rule 60204 already matches Windows security events; we scope
-       to the failed-logon event id so our frequency rules have a clean parent. -->
+       Parent 60122 is Wazuh's stock "Logon Failure" rule (4625). Do not use
+       60204 here: that is the stock "Multiple Windows Logon Failures"
+       frequency rule and only matches after a burst of failures. -->
   <rule id="100100" level="3">
-    <if_sid>60204</if_sid>
+    <if_sid>60122</if_sid>
     <field name="win.system.eventID">^4625$</field>
     <description>Windows: failed logon for user $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
     <options>no_full_log</options>
@@ -54,7 +61,7 @@
 
   <!-- Account lockout (4740): the lockout policy fired. High signal. -->
   <rule id="100130" level="10">
-    <if_sid>60204</if_sid>
+    <if_sid>60115</if_sid>
     <field name="win.system.eventID">^4740$</field>
     <description>Account $(win.eventdata.targetUserName) locked out (brute force lockout policy triggered)</description>
     <mitre>
@@ -93,7 +100,7 @@
        encryption. Modern domains negotiate AES; a downgrade to RC4 is the
        canonical indicator that an attacker is requesting a crackable ticket. -->
   <rule id="100160" level="12">
-    <if_sid>60204</if_sid>
+    <if_sid>60106</if_sid>
     <field name="win.system.eventID">^4769$</field>
     <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
     <description>Kerberoasting: RC4-encrypted service ticket for $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName)</description>
@@ -107,7 +114,7 @@
        Accounts with pre-authentication disabled issue a crackable ticket
        without requiring the requester to prove knowledge of the password. -->
   <rule id="100170" level="12">
-    <if_sid>60204</if_sid>
+    <if_sid>60103</if_sid>
     <field name="win.system.eventID">^4768$</field>
     <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
     <description>AS-REP roasting: RC4-encrypted TGT issued for $(win.eventdata.targetUserName) without pre-authentication</description>
@@ -122,7 +129,7 @@
        Legitimate domain workstation access normally negotiates Kerberos;
        NTLM network logons are typical of PtH tools like Mimikatz/pth-winexe. -->
   <rule id="100180" level="11">
-    <if_sid>60204</if_sid>
+    <if_sid>60106</if_sid>
     <field name="win.system.eventID">^4624$</field>
     <field name="win.eventdata.logonType">^3$</field>
     <field name="win.eventdata.authenticationPackageName">^NTLM$</field>
@@ -140,7 +147,7 @@
        Legitimate callers are domain controllers; a workstation or Kali host doing
        this is Mimikatz or Impacket secretsdump. Level 14 = critical. -->
   <rule id="100190" level="14">
-    <if_sid>60204</if_sid>
+    <if_sid>60103</if_sid>
     <field name="win.system.eventID">^4662$</field>
     <field name="win.eventdata.properties">1131f6ad-9c07-11d1-f79f-00c04fc2dcd2</field>
     <description>DCSync: DS-Replication-Get-Changes-All exercised by $(win.eventdata.subjectUserName) — potential credential harvesting</description>
